@@ -307,9 +307,9 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.metrics, "Ölçümler")
         tv.addWidget(self.tabs)
         split.addWidget(tpanel)
-        split.setStretchFactor(0, 0)
-        split.setStretchFactor(1, 1)
-        split.setSizes([540, 800])
+        split.setStretchFactor(0, 2)
+        split.setStretchFactor(1, 3)
+        split.setSizes([540, 810])
         v.addWidget(split, 1)
 
         play = panel()
