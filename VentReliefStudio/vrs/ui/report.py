@@ -64,7 +64,11 @@ def _table(rows, widths=None, head=None):
     out = ['<table cellspacing="0" cellpadding="3" width="100%">']
     if head:
         out.append(
-            "<tr>" + "".join(f'<th align="left" class="h">{html.escape(c)}</th>' for c in head)
+            "<tr>"
+            + "".join(
+                f'<th align="{"right" if i else "left"}" class="h">{html.escape(c)}</th>'
+                for i, c in enumerate(head)
+            )
         )
     for row in rows:
         cells = []
@@ -128,7 +132,10 @@ def write_pdf(path, name, result, cycles, index, images):
         f'<td width="50%" style="border:0" align="center" valign="top">'
         f'<img src="img://valve" width="{valve_w}"></td></tr></table>'
     )
-    parts.append(f'<h2>Zaman eğrileri</h2><img src="img://plots" width="{plot_w}">')
+    parts.append(
+        '<h2 style="page-break-before:always">Zaman eğrileri</h2>'
+        f'<img src="img://plots" width="{plot_w}">'
+    )
 
     parts.append("<h2>Olaylar</h2>")
     parts.append(
@@ -145,7 +152,7 @@ def write_pdf(path, name, result, cycles, index, images):
                 )
                 for e in cycle.events
             ],
-            head=("Olay", "t [s]", "Δt [ms]", "Tank", "Hat", "Hazne [bar(a)]", "Strok [mm]"),
+            head=("Olay", "t [s]", "Δt [ms]", "Tank [bar(a)]", "Hat", "Hazne", "Strok [mm]"),
         )
     )
 

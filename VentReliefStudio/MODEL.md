@@ -130,7 +130,7 @@ Model hibrittir: sürekli denklemler LSODA ile (bağıl hata 1e‑7), kesikli ge
 | Kapanma süresi | Pilot kapaması → ana popetin oturması |
 | Tank düşüş noktası | dP_tank/dt’nin ilk kez negatife geçtiği an ve basınç |
 | En düşük tank basıncı | Çevrim içindeki minimum |
-| Blöf | (p_açma − p_oturma) / (p_açma − p_atm) |
+| Blowdown | (p_açma − p_oturma) / (p_açma − p_atm) |
 | Oturma hızı | Ana popetin yuvaya çarpma hızı |
 
 Tam liste **Ölçümler** sekmesindedir. Satırın üzerine gelince tanımı görünür. Çevrim, ana popet yuvadayken pilotun açmasıyla başlar.
@@ -178,7 +178,7 @@ Tam strok       p** = p* + [k·x_max + K_f·CdA(x_max)·(p_tank − p_atm)] / A_
 **Bu sürüm hazırlanırken okunan**
 
 - Jang, Koh, Han, Lee. *Analysis of Dynamic Characteristics and Performances of Vent-Relief Valve.* Journal of the Korean Society of Propulsion Engineers 15(6), 70–77, 2011. [Açık erişim](https://koreascience.kr/article/JAKO201110348675498.pdf). AMESim modeli; kuvvet dengesinde sürtünme ve gaz dinamiği kuvveti, adyabatik hacimler, boru ve orifis debi bağıntıları, pilot hattı boyu ile orifis çapının çalışma süresine ve çubuk hızına etkisi. Buradaki boru bağlantısı, kuru sürtünme, akış kuvveti ve oturma hızı ölçütü bu çalışmanın model yapısını izler.
-- Hős, C., Champneys, A., Paul, K., McNeely, M. *Dynamic behavior of direct spring loaded pressure relief valves in gas service: model development, measurements and instability mechanisms.* Journal of Loss Prevention in the Process Industries 31, 70–81, 2014. [doi](https://doi.org/10.1016/j.jlp.2014.06.001). Etkin alan kavramı ve blöf; mekanik pilot modelindeki etkin alan artışının dayanağı.
+- Hős, C., Champneys, A., Paul, K., McNeely, M. *Dynamic behavior of direct spring loaded pressure relief valves in gas service: model development, measurements and instability mechanisms.* Journal of Loss Prevention in the Process Industries 31, 70–81, 2014. [doi](https://doi.org/10.1016/j.jlp.2014.06.001). Etkin alan kavramı ve blowdown; mekanik pilot modelindeki etkin alan artışının dayanağı.
 - ioMosaic. *Analysis of PRV Stability*, pilot kumandalı valfler bölümü. Pilot ve ana valfin iki serbestlik dereceli birleşik modeli.
 - NASA Glenn Research Center. [Mass Flow Rate Equations](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/mass-flow-rate-equations/). İzentropik debi ve boğulma.
 
