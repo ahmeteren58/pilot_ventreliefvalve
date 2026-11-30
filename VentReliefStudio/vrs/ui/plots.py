@@ -438,7 +438,7 @@ class PlotBoard(QWidget):
             for kx, ky, dot in self.phase:
                 dot.setData([values[kx]], [values[ky]])
             return
-        for panel, _, legend, cursor, keys in self.panels:
+        for i, (panel, _, legend, cursor, keys) in enumerate(self.panels):
             cursor.blockSignals(True)
             cursor.setValue(t)
             cursor.blockSignals(False)
@@ -448,6 +448,10 @@ class PlotBoard(QWidget):
                     f'<span style="color:{theme.SIGNAL[k]}">▬</span> '
                     f'<span style="color:{theme.MUTED}">{name_of(k, s)}</span> '
                     f'<span style="color:{theme.TEXT}">{num(values[k], panel.digits)}</span>'
+                )
+            if i == 0 and self.span is not None:
+                parts.append(
+                    f'<span style="color:{theme.ACCENT};font-weight:600">▮ {self.span_text}</span>'
                 )
             legend.setText("&nbsp;&nbsp;&nbsp;".join(parts), size="8.5pt")
 
@@ -462,7 +466,7 @@ class PlotBoard(QWidget):
                 return
 
     def set_span(self, span, text=""):
-        """Shade a time interval in every panel and name it in the first one."""
+        """Shade a time interval in every panel and name it in the first legend."""
         self.span, self.span_text = span, text
         if self.result is not None:
             self.rebuild()
@@ -470,19 +474,13 @@ class PlotBoard(QWidget):
     def _draw_span(self):
         if self.span is None or self.stack.currentWidget() is not self.time_page:
             return
-        for i, (_, plot, _, _, _) in enumerate(self.panels):
+        for _, plot, _, _, _ in self.panels:
             region = pg.LinearRegionItem(
                 self.span, movable=False, brush=pg.mkBrush(11, 127, 121, 26),
                 pen=pg.mkPen(theme.ACCENT, width=1),
             )  # fmt: skip
             region.setZValue(-8)
             plot.addItem(region, ignoreBounds=True)
-            if i == 0 and self.span_text:
-                name = pg.InfLineLabel(
-                    region.lines[0], self.span_text, position=0.1, color=theme.ACCENT,
-                    fill=pg.mkBrush(255, 255, 255, 225), anchors=[(0, 0.5), (0, 0.5)],
-                )  # fmt: skip
-                name.setFont(theme.font(11, True))
 
     def reveal(self, t):
         """Pan the time axis so that t is visible, keeping the zoom."""
