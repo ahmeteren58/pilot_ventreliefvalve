@@ -368,7 +368,7 @@ class PlotBoard(QWidget):
         for time, text in self.labels:
             x = (time - lo) / (hi - lo) * width
             row = next((i for i, end in enumerate(ends) if x >= end), None)
-            text.setVisible(row is not None and 0 <= x <= width)
+            text.setVisible(bool(row is not None and 0 <= x <= width))
             if row is not None:
                 ends[row] = x + text.boundingRect().width() + 6
                 text.setPos(time, 0.82 - 0.32 * row)
