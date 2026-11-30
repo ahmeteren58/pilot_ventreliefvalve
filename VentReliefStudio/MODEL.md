@@ -1,57 +1,192 @@
 # Model ve kaynaklar
 
-## Devre ve başlangıç koşulları
+Vent Relief Studio 2.0 · pilot kumandalı vent relief valfi için yığılmış parametreli dinamik model.
 
-Tank basıncı pilotun açma eşiğine geldiğinde pilot etkin geçiş alanı büyür. Gaz, tanktan pilot çıkış hattına girer. Buradaki sabit orifis her an atmosfere açıktır. Ana popetin hareketini hattın piston üzerinde oluşturduğu basınç kuvveti belirler. Ana popet açıldığında tanktan atmosfere ikinci bir tahliye yolu oluşur. Pilot geri oturma eşiğinde besleme yolunu kapatırken sabit orifis hazneyi boşaltmaya devam eder.
+## 1. Devre
 
-Varsayılan **ortak basınç hacminde** pilot çıkış hattı ve piston haznesi aynı statik basıncı görür. Başlangıç hacmi, hat ve piston ölü hacimlerinin toplamıdır. **Kısıtlı geçişle ayrı haznede** hat ve piston haznesi iki gaz hacmi olarak çözülür. Aralarındaki iki yönlü geçişe etkin alan (Cd·A) girilir. Atmosfer orifisi her iki bağlantıda da pilot çıkış hattındadır. Pistonun referans yüzü ile her iki egzozun aşağı akımı sabit atmosfer basıncındadır.
+```
+besleme --> TANK --[pilot]--> PILOT CIKIS HATTI --[sabit orifis]--> atmosfer
+             |                       |
+             |                  (baglanti)
+             |                       v
+             |                PISTON HAZNESI --> Ap alanindan ana popeti acar
+             |
+             +--[ana yuva]--> atmosfer
+```
 
-Başlangıçta hat ve hazne atmosfer basıncında, pilot ve ana popet kapalı, hız sıfırdır. Tank başlangıç basıncı açma eşiğinde veya üzerindeyse açma komutu t = 0 anında uygulanır. Eşikler arasındaki başlangıç basıncında pilot ilk yükselen basınç kolunda kabul edilir. Tanka giren gazın sıcaklığı başlangıç sıcaklığıdır. Giriş kütlesel debisi belirtilen süre boyunca sabittir. Süreyi simülasyon süresine eşit veya ondan büyük seçmek sürekli beslemeyi temsil eder.
+Pilot tank basıncını algılar ve açma basıncında tank gazını pilot çıkış hattına verir. Hat, **sürekli açık sabit orifisten** atmosfere boşalır. Orifis pilot debisini taşıyamazsa hat basınçlanır, bu basınç piston alanına etkiyerek ana popeti açar. Pilot kapandığında aynı orifis hazneyi boşaltır ve yay ana popeti kapatır.
 
-## Akış ve termodinamik
+Hat ile piston haznesi üç biçimde bağlanabilir.
 
-Her düğüm için **dm/dt = Σṁgiriş − Σṁçıkış** ve **pV = mRT** uygulanır. Ortak hacim için net dolum debisi pilot debisi eksi sürekli açık orifis debisidir. Ayrı haznede bağlantı debisi ayrıca taşınır. Pozitif net debi gaz kütlesini artırır. Basıncın ne kadar değişeceği sıcaklığa ve piston hareketiyle değişen hacme bağlıdır.
+| Seçenek | Anlamı |
+|---|---|
+| Ortak hacim | Hat ve hazne tek basınç düğümü |
+| Ayrı hazne · orifis | Arada Cd·A ile tanımlı kısıt |
+| Ayrı hazne · boru | Arada sürtünmeli boru (boy, çap, λ) |
 
-Adyabatik seçimde **dU/dt = Σṁgiriş·hüst − Σṁçıkış·hhacim − p·dV/dt** ve **U = m·cv·T** kullanılır. İzotermal seçimde sıcaklık sabit tutulur. Gazlar tek fazlı ve kalorik olarak mükemmel kabul edilir. Basınç ve sıcaklık her hacimde uzaysal ortalamadır. Duvarla sonlu ısı geçişi, boru dalgaları ve akış ataleti kapsam dışıdır.
+## 2. Gaz düğümleri
 
-Her kısıt için üst düğüm, o andaki yüksek basınçlı düğümdür. Hacim hızı ihmal edildiğinden üst düğüm basıncı ve sıcaklığı durma değerlerini temsil eder. r = paşağı / püst ve γ = cp/cv olmak üzere rkritik = [2/(γ+1)]^[γ/(γ−1)] tanımlanır.
+Her düğümde (tank, hat, hazne) kütle ve iç enerji durum değişkenidir.
 
-- **r > rkritik** için ṁ = Cd·A·püst / √(R·Tüst) × √{2γ/(γ−1) · [r^(2/γ) − r^((γ+1)/γ)]}.
-- **r ≤ rkritik** için ṁ = Cd·A·püst / √(R·Tüst) × √γ · [2/(γ+1)]^[(γ+1)/(2(γ−1))].
+```
+dm/dt = Σ ṁ_giren − Σ ṁ_çıkan
+dU/dt = Σ ṁ_giren·cp·T_kaynak − Σ ṁ_çıkan·cp·T − p·dV/dt + h·A·(T_duvar − T)
+p = (γ − 1)·U / V          T = U / (m·cv)
+```
 
-Eşit basınca yakın 1 Pa'lık bantta debi sıfıra doğrusal yaklaşır. Açık geçişler basınç yönü değiştiğinde ters debi taşıyabilir. Pilotun z etkin alan oranı, açma ve kapamada ayrı zaman sabitleriyle **dz/dt = (komut − z)/τ** eşitliğini izler. Pilot yayı ve pilot stroku bu sürümde ölçülen eşikler ve etkin açılma cevabı ile temsil edilir.
+Duvarla ısı alışverişi üç biçimde ele alınabilir.
 
-## Ana piston ve temas
+| Isıl model | Uygulama |
+|---|---|
+| Adyabatik | h = 0. Hızlı olayların sınırı |
+| İzotermal | T = T_duvar. Yavaş olayların sınırı |
+| Duvar ısı geçişi | Sonlu h. Tank alanı eşdeğer küreden, hat alanı 4·V/d, hazne alanı piston yüzleri ve silindir duvarından |
 
-**M·x″ = Ap·(Phazne − Patm) + At·(Ptank − Patm) − Fön − k·x − c·x′**
+Dolum süresi adyabatik ve izotermal sınırlar arasında yaklaşık γ kat değişir. Ölçülen süreye en yakın sonucu veren h değeri, valfin ısıl davranışını tanımlar.
 
-Ap etkin piston alanıdır. At, tankın popet üzerinde dengelemeden kalan işaretli izdüşüm alanıdır. Dengeli ana popette At sıfırdır. Bu durumda ilk hareketin statik eşiği **Phazne = Patm + Fön/Ap** olur. Tank basıncı da etki ediyorsa açma kuvvetine işaretiyle katılır. Birimler model çekirdeğinde SI'dır.
+Gaz ideal ve sabit özgül ısılıdır (N₂, hava, He, O₂, H₂, Ar, CH₄). Her hacimde basınç ve sıcaklık uzaysal ortalamadır.
 
-Piston haznesi hacmi Völü + Ap·x, tankın gaz hacmi Vtank,0 + At·x biçimindedir. Popetin etkin akış alanı **Cd·min(π·Dyuva·x, π·Dyuva²/4)** ile temsil edilir. Bu bağıntı düz yuva ve eksenel kaldırma için bir ilk yaklaşımdır. Konik oturma yüzeyi, karakterize edilmiş bir Cv/strok eğrisi, kuru sürtünme ve jet kuvvetleri temsil edilmez. Alt ve üst dayanaklarda hız sıfırlanır. Net kuvvet serbest hareket yönüne döndüğünde temas kalkar.
+## 3. Kısıtlardan akış
 
-## Zaman ve basınç ölçümleri
+İzentropik lüle bağıntısı, r = p_alt / p_üst:
 
-- **Harekete kadar dolum** pilot açma komutundan popetin yuvasından ilk ayrılmasına kadar geçen süredir. Hareket yoksa alan boş kalır. **Hazne basınç yükselişi %10–90** pilot açık komuttayken gözlenen basınç artışının %10 ve %90 geçişleri arasındadır. Yalnızca gözlem penceresindeki tepe referans alınır.
-- **Genel açılma** pilot açma komutundan maksimum mekanik stroğun %90'ına kadar geçen süredir. **Pilot → tam strok** fiziksel üst dayanağa ilk teması gösterir. **Genel kapanma** pilot kapama komutundan ana popetin alt yuvaya temasına kadardır. Strok %10–90 ve %90–10 süreleri yalnızca hareket aralığını kapsar.
-- **Düşüş başlangıcı** seçili çevrimde tank basıncı türevinin ilk negatif olduğu andır. Sürekli geçişte sıfır türev komşu örnekler arasında enterpole edilir. Besleme kesilmesi gibi ani geçişte olay zamanı kullanılır. Bu düşüş, yalnızca pilot tahliyesiyle de gerçekleşebilir.
-- **En düşük tank basıncı**, bu basıncın **zamanı** ve **ana popet oturduğunda tank basıncı** ayrı ölçümlerdir. Devam eden besleme nedeniyle minimum değer mekanik kapanıştan önce görülebilir. Tamamlanmamış çevrimde minimum, o ana kadar kaydedilen örnekler içindir.
-- Bir çevrim, pilot açma komutuyla başlar ve sonraki açma komutuna veya simülasyon sonuna kadar sürer. Bir eşik geçilmediyse ilgili süre **—** görünür. Eşik zamanları LSODA çözücüsünün olay köklerinden elde edilir. Basınç yüzdeleri ve ekstremumlar çözücü düğümleri, olaylar ve seçilen çıktı ızgarasından hesaplanır. CSV bu birleşik ızgarayı içerdiği için örnek aralıkları değişebilir.
-- **Kütle bakiyesi** tüm zaman noktaları içindeki en büyük mutlak küresel kütle dengesizliğidir. Başlangıç kütlesi, giriş, iki atmosfer yolundan net çıkış ve sistemde kalan gaz birlikte değerlendirilir.
+```
+r_kr = [2/(γ+1)]^(γ/(γ−1))
 
-## Çalışmalar ve uygulamadaki karşılıkları
+r > r_kr :  ṁ = Cd·A·p_üst/√(R·T_üst) · √{ 2γ/(γ−1) · [ r^(2/γ) − r^((γ+1)/γ) ] }
+r ≤ r_kr :  ṁ = Cd·A·p_üst/√(R·T_üst) · √γ · [2/(γ+1)]^((γ+1)/(2(γ−1)))      (boğulmuş)
+```
 
-**Jang, Koh, Han ve Lee (2010).** *Analysis of Dynamic Characteristics and Performances of Vent-Relief Valve*, KSPE Fall Conference, s. 741–747 (eklenen KORE VENT RELIEF 3 ve İngilizce kopyası KORE VENT RELIF_3). Çalışma gaz hacimleri, basınca bağlı debi ve mekanik hareketi birleştiriyor. Şekil 2’de harici pilot basıncıyla çalışan vent modu ile körük basıncının tahliye edildiği relief modu ayrılıyor. Buradaki uygulamada otomatik pilot tetiklemesi kullanıcının anlattığı basınçla açılan pistona bağlandı. Yazarların çalışma basınçları, hat ölçüleri ve çevrim süreleri örneğe aktarılmadı.
+Akış basınç yönüne göre iki yönlüdür. 1 Pa altındaki farkta debi doğrusal olarak sıfıra iner. Kesitte **M = 1** rozeti kısıtın boğulduğunu gösterir.
 
-**Jang, Kil ve Han.** *Design review of fuel vent-relief valve* (KORE VENT RELIEF 2 ve İngilizce kopyası). AMESim modeliyle açılma-kapanma zamanları ve basınçlarının ayrı izlenmesi, bu araçtaki komut, hareket ve basınç ölçütlerine karşılık gelir.
+Geçiş alanları:
 
-**Koh ve Han (2011)** prototip vent/relief geliştirmesini, **Koh (2017)** iki seviyeli basınç ayarında referans haznesini, **Koh (2011)** ise vent/relief mimarilerinin gelişimini inceler. Eklerdeki özgün ve çeviri belgeleri beş ayrı çalışmayı kapsar.
+```
+pilot     Cd · min(π·d·x_p , π·d²/4)
+ana yuva  Cd · min(π·D·x·sin α , π·D²/4)        α: yuva yarım açısı, düz yuvada 90°
+```
 
-**Wang ve arkadaşları (2025).** *Dynamic behaviors of large-diameter pilot-operated pressure safety valves*. 1B sistem ile 3B iç akışı eşleştirerek geçici cevabı deneyle karşılaştırıyor. Mevcut araç yığılmış parametreli modeli kullanır. [Yayın](https://doi.org/10.1016/j.flowmeasinst.2024.102752)
+Boru bağlantısı (izotermal, sürtünmeli; KARI çalışmasındaki boru denklemi biçiminde):
 
-**Gas/vapor PRV model validation (2014).** Zamana bağlı disk hareketinin tesisat ve çalışma koşullarıyla değişimini ölçümle karşılaştırır. [Yayın](https://doi.org/10.1016/j.jlp.2014.06.001)
+```
+ṁ = A · √{ (p₁² − p₂²) / ( R·T·[ λ·L/D + K + 2·ln(p₁/p₂) ] ) }        K = 1.5 (giriş + çıkış)
+```
 
-**NASA Glenn Research Center.** İdeal gazın izentropik debisi ve sonik boğulma bağıntısı. [Mass Flow Rate Equations](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/mass-flow-rate-equations/)
+Borunun kendi boğulma oranı 1/r² + 2·ln r = λ·L/D + K + 1 eşitliğinden bulunur. Debi ayrıca kesitin sonik debisiyle sınırlanır.
 
-## Kendi vananızla karşılaştırma
+## 4. Pilot
 
-Önce gaz hacmini, basınç referansını, pilot açma ve geri oturma eşiklerini, atmosfer orifisinin ölçüsünü, piston etkin alanını ve yay ön yükünü girin. Pilot ve orifis Cd değerleri mümkünse debi ölçümünden, yay ve sürtünme girdileri bileşen karakterizasyonundan alınmalıdır. Bir çevrimde tank basıncını, pilot çıkış hattının statik basıncını ve ana stroku senkron ölçmek, dolum gecikmesini mekanik gecikmeden ayırır. Örnek sonuçlar sayısal davranışı gösterir. Gerçek vananın zamanları ve tahliye kapasitesi tezgâh verisiyle doğrulama gerektirir.
+**Eşik + gecikme.** Ölçülen açma ve geri oturma basınçları doğrudan uygulanır. Etkin açıklık z birinci mertebe gecikmeyle izler:
+
+```
+dz/dt = (1 − z)/τ_aç      p_tank ≥ p_açma olduktan sonra
+dz/dt = −z/τ_kapa         p_tank ≤ p_geri oturma olduktan sonra
+```
+
+**Mekanik (yay–kütle).** Pilot popetinin kuvvet dengesi çözülür:
+
+```
+m_p·x_p″ = (p_tank − p_ref)·A_s·[1 + ε·min(x_p/x_h, 1)] − F₀ − k_p·x_p − c_p·x_p′
+p_ref = p_atm + β·(p_hat − p_atm)
+F₀    = (p_açma − p_atm)·A_s
+ε     = (F₀ + k_p·x_h) / [A_s·(p_geri − p_atm)] − 1
+c_p   = 2ζ·√(k_p·m_p)
+```
+
+ε, açık pilotun etkin alan artışıdır (pop etkisi). x_h pop bölgesinin genişliğidir. Bu iki büyüklük, açık denge kolunun kıvrım noktasını geri oturma basıncına yerleştirir. Böylece girilen açma ve geri oturma basınçları mekanik modelde de yeniden üretilir, bunun üzerine kütle, yay ve sönümün dinamiği eklenir. β = 0 dengelenmiş pilottur. β > 0 olduğunda çıkış hattı basıncı pilotu kapatma yönünde etkiler ve pilot oransal çalışmaya yaklaşır.
+
+## 5. Ana popet
+
+```
+M·x″ = A_p·(p_hazne − p_atm) + A_t·(p_tank − p_atm) − F_ön − k·x
+       − K_f·CdA(x)·(p_tank − p_atm) − c·x′ − F_s·sgn(x′)
+```
+
+Yay ve viskoz sönüm dışındaki terimler:
+
+| Terim | Anlamı |
+|---|---|
+| A_p | Piston etkin alanı |
+| A_t | Tank basıncının dengelenmemiş, işaretli etkin alanı. Dengeli popette 0 |
+| K_f | Akış (jet) kuvveti katsayısı. Kapatma yönünde, akış alanı ve basınç farkıyla orantılı |
+| F_s | Kuru sürtünme. Hız sıfırken net kuvvet F_s’yi aşmadıkça popet durur (tut–bırak) |
+
+Dayanaklarda hız sıfırlanır (esnek olmayan çarpma). Temas, net kuvvet serbest yöne döndüğünde bırakılır. Hazne hacmi V_ölü + A_p·x, tank hacmi V_tank + A_t·x olarak değişir.
+
+## 6. Çözücü
+
+Model hibrittir: sürekli denklemler LSODA ile (bağıl hata 1e‑7), kesikli geçişler olay kökleriyle çözülür. Yuvadan ayrılma, dayanağa temas, sürtünmede durma ve kayma, pilotun açması ve kapaması, strokun %10 ve %90 geçişleri ve beslemenin kesilmesi birer olaydır. Her olayda integrasyon durur, durum sıfırlanır ve kip güncellenir. Bu nedenle süreler çıktı adımına bağlı değildir.
+
+**Kütle bakiyesi** her çözümde denetlenir: başlangıç kütlesi + giren − çıkan − kalan. Değer sayfanın sağ üstünde görünür.
+
+## 7. Ölçümler
+
+| Ölçüt | Tanım |
+|---|---|
+| Piston dolum süresi | Pilot açması → ana popetin yuvadan ayrılması |
+| Açılma süresi | Pilot açması → strokun %90’ı |
+| Pilot → tam strok | Pilot açması → üst dayanağa ilk temas |
+| Kapanma gecikmesi | Pilot kapaması → ana popetin üst dayanaktan ayrılması (haznenin orifisten boşalması) |
+| Kapanma süresi | Pilot kapaması → ana popetin oturması |
+| Tank düşüş noktası | dP_tank/dt’nin ilk kez negatife geçtiği an ve basınç |
+| En düşük tank basıncı | Çevrim içindeki minimum |
+| Blöf | (p_açma − p_oturma) / (p_açma − p_atm) |
+| Oturma hızı | Ana popetin yuvaya çarpma hızı |
+
+Tam liste **Ölçümler** sekmesindedir. Satırın üzerine gelince tanımı görünür. Çevrim, ana popet yuvadayken pilotun açmasıyla başlar.
+
+## 8. Statik analiz
+
+Zaman integrasyonu olmadan, açma basıncında:
+
+```
+Hat dengesi     ṁ_pilot(p_tank → p_hat) = ṁ_orifis(p_hat → p_atm)
+Açma eşiği      p* = p_atm + [F_ön + F_s − A_t·(p_tank − p_atm)] / A_p
+Tam strok       p** = p* + [k·x_max + K_f·CdA(x_max)·(p_tank − p_atm)] / A_p
+```
+
+- **Kritik orifis çapı**: hat denge basıncını tam olarak p* yapan çap. Daha büyük orifiste valf yalnız pilottan tahliye eder.
+- **Tasarım haritası**: pilot yuva çapı × orifis çapı düzleminde ana popetin statik açıklığı ve iki rejim sınırı.
+- **Analitik dolum süresi**: pilot tam açık ve ana popet kapalıyken t = ∫ V / (κ·R·T·ṁ_net) dp, κ = 1 (izotermal) ve κ = γ (adyabatik).
+- **Sürekli rejim**: tank basıncına karşı tahliye debisi. Besleme eğrisini kesiyorsa valf kararlı bir açıklıkta durur, kesmiyorsa çevrim yapar.
+- **Doğal frekans**: √[(k + γ·p·A_p²/V) / M] / 2π. Yay ve hazne gaz yayı birlikte.
+
+## 9. Doğrulama
+
+`tests/` altındaki fizik denetimleri modeli kapalı çözümlerle ve korunum yasalarıyla karşılaştırır:
+
+- Boğulmuş debi katsayısı (γ = 1.4 için 0.6847), akışın sürekliliği ve simetrisi
+- Sabit hacmin izotermal ve adyabatik dolumu (kapalı çözüm)
+- Tankın boğulmuş adyabatik boşalması, N₂, He ve CH₄ için (kapalı çözüm)
+- Dinamik hat basıncının statik dengeye yakınsaması; kritik orifis çapının iki rejimi ayırması
+- Benzetilen dolum süresinin analitik izotermal–adyabatik sınırlar içinde kalması
+- Mekanik pilotun girilen açma ve geri oturma basınçlarını yeniden üretmesi
+- Kuru sürtünmede tutunma, ısı geçişinin iki sınır arasında kalması
+- Bütün örneklerde kütle korunumu, adım inceltmeye karşı süre kararlılığı
+- 1.0 sürümü sonuçlarının aynı girdilerle yeniden elde edilmesi
+
+## 10. Sınırlar
+
+- Yığılmış parametreli modeldir. Hat içi basınç dalgaları, akış ataleti ve akustik rezonans yoktur. Uzun hatlarda (dalga geçiş süresi ≳ dolum süresi) sonuçlar iyimserdir.
+- Debi katsayıları sabittir. Gerçek Cd strokla ve basınç oranıyla değişir; CFD veya debi tezgâhı verisiyle ayarlanmalıdır.
+- Akış kuvveti tek katsayılı bir yaklaşımdır. Mekanik pilottaki etkin alan artışı, girilen geri oturma basıncından türetilir, geometriden değil.
+- Çarpmalar esnek değildir, yuva sızıntısı ve körük histerezisi yoktur. Gaz idealdir; kriyojenik doygun buhar veya iki fazlı akış kapsam dışıdır.
+- Örnek değerler temsilidir. Gerçek valf için tank basıncı, hat basıncı ve strok aynı anda ölçülüp **Karşılaştır → Test verisi yükle** ile eğrilerin üzerine bindirilerek model ayarlanmalıdır.
+
+## 11. Kaynaklar
+
+**Bu sürüm hazırlanırken okunan**
+
+- Jang, Koh, Han, Lee. *Analysis of Dynamic Characteristics and Performances of Vent-Relief Valve.* Journal of the Korean Society of Propulsion Engineers 15(6), 70–77, 2011. [Açık erişim](https://koreascience.kr/article/JAKO201110348675498.pdf). AMESim modeli; kuvvet dengesinde sürtünme ve gaz dinamiği kuvveti, adyabatik hacimler, boru ve orifis debi bağıntıları, pilot hattı boyu ile orifis çapının çalışma süresine ve çubuk hızına etkisi. Buradaki boru bağlantısı, kuru sürtünme, akış kuvveti ve oturma hızı ölçütü bu çalışmanın model yapısını izler.
+- Hős, C., Champneys, A., Paul, K., McNeely, M. *Dynamic behavior of direct spring loaded pressure relief valves in gas service: model development, measurements and instability mechanisms.* Journal of Loss Prevention in the Process Industries 31, 70–81, 2014. [doi](https://doi.org/10.1016/j.jlp.2014.06.001). Etkin alan kavramı ve blöf; mekanik pilot modelindeki etkin alan artışının dayanağı.
+- ioMosaic. *Analysis of PRV Stability*, pilot kumandalı valfler bölümü. Pilot ve ana valfin iki serbestlik dereceli birleşik modeli.
+- NASA Glenn Research Center. [Mass Flow Rate Equations](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/mass-flow-rate-equations/). İzentropik debi ve boğulma.
+
+**1.0 belgesinde anılan, bu depoda bulunmayan ekler**
+
+Aşağıdaki çalışmalar ilk sürümün belgesinde ekleriniz olarak geçiyor. Dosyalar depoya eklenmediği için bu sürümde yeniden okunamadı; künyeler ilk belgeden aktarıldı.
+
+- Jang, Koh, Han, Lee (2010). *Analysis of Dynamic Characteristics and Performances of Vent-Relief Valve.* KSPE Fall Conference, 741–747. Yukarıdaki dergi makalesinin konferans sürümü.
+- Jang, Kil, Han. *Design review of fuel vent-relief valve.*
+- Koh, Han (2011), Koh (2011), Koh (2017). Vent/relief valfi geliştirme ve iki seviyeli basınç ayarı çalışmaları.
+- Wang ve ark. (2025). *Dynamic behaviors of large-diameter pilot-operated pressure safety valves.* [doi](https://doi.org/10.1016/j.flowmeasinst.2024.102752)

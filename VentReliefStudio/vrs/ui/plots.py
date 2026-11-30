@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
 from .. import statics
 from ..model import Valve
 from . import theme
-from .widgets import Segmented
+from .widgets import Segmented, num
 
 pg.setConfigOptions(antialias=True, background="w", foreground=theme.MUTED)
 
@@ -147,6 +147,8 @@ class PlotBoard(QWidget):
         super().__init__()
         self.result = self.cycle = self.reference = None
         self.overlay = {}
+        self.shift = 0.0
+        self.labels = []
         self.time = 0.0
         self.panels = []  # (panel, plot, legend, cursor, keys)
         self.phase = []
@@ -188,9 +190,10 @@ class PlotBoard(QWidget):
 
     # ---- data ---------------------------------------------------------------------
 
-    def set_result(self, result, cycle, reference=None, overlay=None):
+    def set_result(self, result, cycle, reference=None, shift=0.0, overlay=None):
+        """shift moves the reference in time so that its cycle starts with this one."""
         self.result, self.cycle = result, cycle
-        self.reference, self.overlay = reference, overlay or {}
+        self.reference, self.shift, self.overlay = reference, shift, overlay or {}
         self.rebuild()
 
     def window(self):
@@ -253,9 +256,11 @@ class PlotBoard(QWidget):
                 plot.setXLink(first)
             for k in keys:
                 if self.reference is not None and k in self.reference.curves:
-                    pen = pg.mkPen(theme.SIGNAL[k], width=1.2, style=Qt.PenStyle.DashLine)
-                    ref = plot.plot(self.reference.t, self.reference.curves[k], pen=pen)
-                    ref.setOpacity(0.55)
+                    pen = pg.mkPen(theme.SIGNAL[k], width=1.4, style=Qt.PenStyle.DashLine)
+                    ref = plot.plot(
+                        self.reference.t + self.shift, self.reference.curves[k], pen=pen
+                    )
+                    ref.setOpacity(0.7)
                     self._fast(ref)
                 curve = plot.plot(r.t, r.curves[k], pen=pg.mkPen(theme.SIGNAL[k], width=1.9))
                 self._fast(curve)
@@ -339,13 +344,32 @@ class PlotBoard(QWidget):
         strip.setMenuEnabled(False)
         strip.setMouseEnabled(x=True, y=False)
         strip.setYRange(0, 1, padding=0)
-        for i, e in enumerate(self._marked_events()):
+        self.labels = []
+        for e in self._marked_events():
             text = pg.TextItem(MARKED[e.key], color=theme.MUTED, anchor=(0, 0.5))
             text.setFont(theme.font(10))
-            text.setPos(e.time, 0.82 - 0.32 * (i % 3))
             strip.addItem(text, ignoreBounds=True)
+            self.labels.append((e.time, text))
         self._markers(strip)
+        vb = strip.getViewBox()
+        vb.sigXRangeChanged.connect(lambda *_: self._place_labels(vb))
+        vb.sigResized.connect(lambda *_: self._place_labels(vb))
         return strip
+
+    def _place_labels(self, vb):
+        """Put each event name on the first of three rows where it fits. Names that
+        fit nowhere are hidden, so a zoomed-out view stays readable."""
+        (lo, hi), width = vb.viewRange()[0], vb.width()
+        if width <= 0 or hi <= lo:
+            return
+        ends = [-1e9, -1e9, -1e9]
+        for time, text in self.labels:
+            x = (time - lo) / (hi - lo) * width
+            row = next((i for i, end in enumerate(ends) if x >= end), None)
+            text.setVisible(row is not None and 0 <= x <= width)
+            if row is not None:
+                ends[row] = x + text.boundingRect().width() + 6
+                text.setPos(time, 0.82 - 0.32 * row)
 
     def _markers(self, plot):
         for e in self._marked_events():
@@ -421,7 +445,7 @@ class PlotBoard(QWidget):
                 parts.append(
                     f'<span style="color:{theme.SIGNAL[k]}">▬</span> '
                     f'<span style="color:{theme.MUTED}">{name_of(k, s)}</span> '
-                    f'<span style="color:{theme.TEXT}">{values[k]:.{panel.digits}f}</span>'
+                    f'<span style="color:{theme.TEXT}">{num(values[k], panel.digits)}</span>'
                 )
             legend.setText("&nbsp;&nbsp;&nbsp;".join(parts), size="8.5pt")
 
@@ -434,6 +458,17 @@ class PlotBoard(QWidget):
                 t = vb.mapSceneToView(ev.scenePos()).x()
                 self.time_picked.emit(float(min(max(t, 0.0), self.result.t[-1])))
                 return
+
+    def reveal(self, t):
+        """Pan the time axis so that t is visible, keeping the zoom."""
+        if not self.panels or self.stack.currentWidget() is not self.time_page:
+            return
+        lo, hi = self.view_range()
+        if lo <= t <= hi:
+            return
+        end, width = float(self.result.t[-1]), hi - lo
+        lo = min(max(t - width / 2, 0.0), max(end - width, 0.0))
+        self.panels[0][1].setXRange(lo, lo + width, padding=0)
 
     def view_range(self):
         if self.panels and self.stack.currentWidget() is self.time_page:

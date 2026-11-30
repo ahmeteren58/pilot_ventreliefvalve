@@ -10,7 +10,7 @@ if not errorlevel 1 (
 )
 if errorlevel 1 goto failed
 :dependencies
-".venv\Scripts\python.exe" -c "from PyQt6 import QtWidgets; import numpy, scipy.integrate; from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg" >nul 2>&1
+".venv\Scripts\python.exe" -c "from PyQt6 import QtWidgets; import numpy, scipy.integrate, pyqtgraph" >nul 2>&1
 if not errorlevel 1 goto launch
 if exist "wheelhouse\" (
     ".venv\Scripts\python.exe" -m pip install --no-index --find-links wheelhouse -r requirements.txt

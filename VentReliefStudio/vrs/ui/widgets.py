@@ -101,6 +101,12 @@ class Segmented(QWidget):
         self.group.button(i).setChecked(True)
 
 
+def num(value, digits, signed=False):
+    """Fixed-point text that never shows a negative zero."""
+    value = round(value, digits) + 0.0
+    return f"{value:+.{digits}f}" if signed else f"{value:.{digits}f}"
+
+
 def make_table(headings, stretch=0):
     t = QTableWidget(0, len(headings))
     t.setHorizontalHeaderLabels(headings)
@@ -118,14 +124,14 @@ def make_table(headings, stretch=0):
     return t
 
 
-def fill_table(t, rows, bold_rows=()):
+def fill_table(t, rows, bold_rows=(), left=(0,)):
     t.setRowCount(len(rows))
     for i, row in enumerate(rows):
         for j, cell in enumerate(row):
             item = QTableWidgetItem(str(cell))
             if len(str(cell)) > 20:
                 item.setToolTip(str(cell))
-            if j:
+            if j not in left:
                 item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             if i in bold_rows:
                 f = item.font()

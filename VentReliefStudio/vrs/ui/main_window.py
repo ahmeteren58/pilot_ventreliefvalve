@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from PyQt6.QtCore import QElapsedTimer, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QKeySequence, QShortcut
+from PyQt6.QtGui import QColor, QKeySequence, QShortcut, QTextCharFormat, QTextTable
 from PyQt6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -164,7 +164,7 @@ class MainWindow(QMainWindow):
         self.valve.selected.connect(self.params.show_group)
         self.plots.time_picked.connect(self.seek)
         self.plots.range_changed.connect(self.timeline.set_window)
-        self.timeline.time_picked.connect(self.seek)
+        self.timeline.time_picked.connect(self._timeline_picked)
         QShortcut(QKeySequence("Ctrl+R"), self, self.run)
         QShortcut(QKeySequence("F5"), self, self.run)
         QShortcut(QKeySequence("Ctrl+S"), self, self.save)
@@ -307,7 +307,7 @@ class MainWindow(QMainWindow):
         split.addWidget(tpanel)
         split.setStretchFactor(0, 0)
         split.setStretchFactor(1, 1)
-        split.setSizes([470, 650])
+        split.setSizes([540, 800])
         v.addWidget(split, 1)
 
         play = panel()
@@ -467,11 +467,12 @@ class MainWindow(QMainWindow):
 
     def _show_cycle(self, index, keep_time):
         cycle = self.cycles[index]
-        ref_result, ref_cycle = None, None
+        ref_result, ref_cycle, shift = None, None, 0.0
         if self.reference is not None:
             ref_result = self.reference[0]
             ref_cycle = self.reference[1][min(index, len(self.reference[1]) - 1)]
-        self.plots.set_result(self.result, cycle, ref_result, self.overlay)
+            shift = cycle.start - ref_cycle.start
+        self.plots.set_result(self.result, cycle, ref_result, shift, self.overlay)
         self.timeline.set_cycle(cycle if len(self.cycles) > 1 else None)
         self.status.setText(cycle.status)
         self._warn(not any(e.key == "lift" for e in cycle.events))
@@ -502,6 +503,11 @@ class MainWindow(QMainWindow):
             for e in cycle.events
         ]
         fill_table(self.events, rows)
+        common = self.result.settings["layout"] == "common"
+        self.events.setColumnHidden(5, common)
+        self.events.horizontalHeaderItem(4).setText(
+            "Hat / hazne [bar(a)]" if common else "Hat [bar(a)]"
+        )
 
         rows, bold, group = [], [], None
         self.metric_keys = []
@@ -542,6 +548,10 @@ class MainWindow(QMainWindow):
         self.valve.set_frame({k: values[k] for k in FRAME_KEYS})
         self.timeline.set_time(self.time)
         self.clock_label.setText(f"t = {self.time:.4f} s")
+
+    def _timeline_picked(self, t):
+        self.seek(t)
+        self.plots.reveal(self.time)
 
     def toggle_play(self):
         if self.result is None:
@@ -609,6 +619,9 @@ class MainWindow(QMainWindow):
     # ---- project files ------------------------------------------------------------------
 
     def _apply(self, settings, path=None):
+        # A reference belongs to the project it was taken in.
+        self.reference = None
+        self.compare["Referansı kaldır"].setEnabled(False)
         self.params.set_settings(settings)
         self.path = path
         self.dirty = False
@@ -748,6 +761,20 @@ class MainWindow(QMainWindow):
         except OSError:
             view.setPlainText("MODEL.md bulunamadı.")
         view.document().setDocumentMargin(22)
+        for frame in view.document().rootFrame().childFrames():
+            if isinstance(frame, QTextTable):
+                style = frame.format()
+                style.setCellPadding(5)
+                style.setCellSpacing(0)
+                style.setBorderCollapse(True)
+                style.setBorderBrush(QColor(theme.BORDER))
+                frame.setFormat(style)
+                for r in range(frame.rows()):
+                    for c in range(frame.columns()):
+                        cell = frame.cellAt(r, c)
+                        look = cell.format().toTableCellFormat()
+                        look.setVerticalAlignment(QTextCharFormat.VerticalAlignment.AlignMiddle)
+                        cell.setFormat(look)
         v.addWidget(view)
         dialog.show()
         self._model_dialog = dialog

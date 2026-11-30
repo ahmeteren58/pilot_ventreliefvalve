@@ -21,7 +21,7 @@ from ..analysis import METRICS, fmt
 from ..params import FIELDS, GROUP_OF, GROUPS, Field, validate, visible
 from . import theme
 from .plots import style_axes
-from .widgets import Number, fill_table, label, make_table, panel
+from .widgets import Number, fill_table, label, make_table, num, panel
 
 SWEEP_METRICS = (
     "fill", "open", "close", "vent_delay", "drop_p", "peak_p", "min_p", "blowdown",
@@ -104,10 +104,11 @@ class StudyPage(QWidget):
             self.worker.wait()
 
 
-def _chart(title, xlabel, ylabel, left=58):
+def _chart(left=58):
     host = pg.GraphicsLayoutWidget()
     host.ci.layout.setContentsMargins(4, 4, 8, 4)
     head = pg.LabelItem(justify="left")
+    head.setText(f'<span style="color:{theme.FAINT}">Henüz çalıştırılmadı</span>', size="9pt")
     host.addItem(head, row=0, col=0)
     plot = host.addPlot(row=1, col=0)
     style_axes(plot, "", True)
@@ -189,13 +190,13 @@ class SweepView(StudyPage):
             ch.addWidget(host, 1)
             if host is left:
                 self.metric = pick
-                self.metric_host, self.metric_head, self.metric_plot = _chart("", "", "")
+                self.metric_host, self.metric_head, self.metric_plot = _chart()
                 box.addWidget(self.metric_host, 1)
             else:
                 self.trace = pick
                 self.range_note = label("", "muted")
                 top.addWidget(self.range_note)
-                self.trace_host, self.trace_head, self.trace_plot = _chart("", "", "")
+                self.trace_host, self.trace_head, self.trace_plot = _chart()
                 self.trace_plot.getViewBox().setMouseEnabled(x=True, y=False)
                 self.trace_plot.getViewBox().setAutoVisible(y=True)
                 box.addWidget(self.trace_host, 1)
@@ -265,7 +266,7 @@ class SweepView(StudyPage):
             else:
                 cells = ["—"] * len(TABLE_METRICS) + [r["error"]]
             rows.append([f"{value:.{f.decimals}f} {f.unit}", *cells])
-        fill_table(self.table, rows)
+        fill_table(self.table, rows, left=(0, len(TABLE_METRICS) + 1))
         self.draw()
 
     def draw(self):
@@ -384,8 +385,9 @@ class SensitivityView(StudyPage):
         chart = panel()
         box = QVBoxLayout(chart)
         box.setContentsMargins(10, 8, 10, 6)
-        self.host, self.head, self.plot = _chart("", "", "", left=230)
+        self.host, self.head, self.plot = _chart(left=230)
         self.plot.setMouseEnabled(x=False, y=False)
+        self.plot.showGrid(x=False, y=False)
         box.addWidget(self.host)
         body.addWidget(chart, 3)
         side = panel()
@@ -417,7 +419,7 @@ class SensitivityView(StudyPage):
         name, unit, _, _ = METRICS[metric]
         rows = studies.sensitivity_table(self.keys, self.results, self.base["metrics"], metric)
         pct = round(self.shift * 100)
-        cell = lambda c: "tanımsız" if c is None else f"{c:+.1f} %"
+        cell = lambda c: "tanımsız" if c is None else f"{num(c, 1, signed=True)} %"
         names = [f"{GROUP_OF[k]} · {FIELDS[k].label}" for k, _, _ in rows]
         self.table.setHorizontalHeaderLabels(["Parametre", f"−%{pct}", f"+%{pct}"])
         fill_table(self.table, [(n, cell(a), cell(b)) for n, (_, a, b) in zip(names, rows)])
@@ -430,7 +432,7 @@ class SensitivityView(StudyPage):
             self.head, plot, f"{name} · referans {ref_text}", f"{name} değişimi [%]", "",
             [(theme.SIGNAL["pc"], f"parametre −%{pct}"), (theme.ACCENT, f"parametre +%{pct}")],
         )  # fmt: skip
-        top = [r for r in rows if any(c is not None for c in r[1:])][:14]
+        top = [r for r in rows if any(c is not None and abs(c) >= 0.05 for c in r[1:])][:14]
         n = len(top)
         for column, color in ((1, theme.SIGNAL["pc"]), (2, theme.ACCENT)):
             ys = [n - 1 - i + (0.19 if column == 1 else -0.19) for i in range(n)]

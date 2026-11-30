@@ -98,18 +98,48 @@ def test_playback_advances_and_stops_at_the_window_end(app, window):
     assert w.time == pytest.approx(w.plots.view_range()[1])
 
 
-def test_preset_with_cycles_and_reference(app, window):
+def test_cycles_and_reference(app, window):
     w = window
-    w.pin_reference()
     solved(app, w, lambda: w.load_preset("Sürekli besleme"))
     assert len(w.cycles) > 2 and not w.cycle_box.isHidden()
-    assert w.cards["fill"].delta.text().startswith("Δ")
+    assert w.cards["fill"].delta.text() == ""
+    w.pin_reference()
+    old = w.cycles
+
+    def edit():
+        w.params.set_settings(w.params.settings() | {"bleed_d": 0.7})
+        w.run()
+
+    solved(app, w, edit)
+    assert w.cards["close"].delta.text().startswith("Δ -")
     assert not w.metrics.isColumnHidden(3)
     w.cycle_box.setCurrentIndex(2)
     assert w.timeline.cycle is w.cycles[2]
     assert w.cards["fill"].value.text() == f"{w.cycles[2].metrics['fill']:.2f}"
+    # The reference is drawn with its own third cycle starting where this one starts.
+    assert w.plots.shift == pytest.approx(w.cycles[2].start - old[2].start)
+    assert w.plots.shift != 0
     w.clear_reference()
-    assert w.cards["fill"].delta.text() == ""
+    assert w.cards["fill"].delta.text() == "" and w.metrics.isColumnHidden(3)
+    w.pin_reference()
+    solved(app, w, lambda: w.load_preset("Tam çevrim"))
+    assert w.reference is None and w.cards["fill"].delta.text() == ""
+
+
+def test_timeline_pick_pans_the_plots(app, window):
+    w = window
+    lo, hi = w.plots.view_range()
+    w._timeline_picked(1.5)
+    new_lo, new_hi = w.plots.view_range()
+    assert new_lo < 1.5 < new_hi
+    assert new_hi - new_lo == pytest.approx(hi - lo)
+    w.plots.focus.setChecked(False)
+    app.processEvents()
+    shown = [text.isVisible() for _, text in w.plots.labels]
+    assert len(shown) == 5 and not all(shown), "sıkışan olay adları gizlenmeli"
+    w.plots.focus.setChecked(True)
+    app.processEvents()
+    assert all(text.isVisible() for _, text in w.plots.labels)
 
 
 def test_pilot_only_preset_warns(app, window):
