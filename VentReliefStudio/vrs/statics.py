@@ -97,6 +97,17 @@ def critical_bleed(valve, pt, target):
     return brentq(gap, 0.0, hi, xtol=1e-8)
 
 
+def boundary_ratio(valve, pt, target):
+    """Pilot-to-bleed area ratio at which the line settles on the target pressure.
+    None if the target lies outside what any ratio can reach."""
+    if not valve.pb < target < pt:
+        return None
+    gap = lambda u: line_pressure(valve, pt, 10.0**u, 1.0) - target
+    if gap(-4) > 0 or gap(4) < 0:
+        return None
+    return 10.0 ** brentq(gap, -4, 4, xtol=1e-9)
+
+
 def fill_time(valve, pt, target, kappa):
     """Time for the closed-poppet line and chamber volume to rise from ambient to the
     target pressure with the pilot fully open. kappa = 1 isothermal, γ adiabatic."""
@@ -208,7 +219,12 @@ def design_map(settings, count=70):
     pl = np.where(np.isnan(ratio), v.pb, pl)
     span = max(full - crack, 1.0)
     level = np.clip((pl - crack) / span, 0.0, 1.0)
-    return bleeds, pilots, level
+    # Bleed diameter on each regime boundary, as a function of pilot diameter.
+    edges = []
+    for target in (crack, full):
+        r = boundary_ratio(v, pt, target)
+        edges.append(None if r is None else np.sqrt(4 * cda_p / (pi * s["bleed_cd"] * r)))
+    return bleeds, pilots, level, edges
 
 
 def characteristic(settings, count=90):

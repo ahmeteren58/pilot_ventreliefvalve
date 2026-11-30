@@ -327,7 +327,7 @@ DEFAULTS = {k: v.default for k, v in ITEMS.items()}
 
 PRESETS = {
     "Tam çevrim": {},
-    "Yalnız pilot tahliyesi": {"bleed_d": 1.6},
+    "Yalnız pilot tahliyesi": {"bleed_d": 2.0},
     "Sürekli besleme": {"feed_time": 6, "duration": 6, "max_step": 5, "sample": 1},
     "Mekanik pilot": {"pilot_model": "mechanical", "feed_time": 1.2},
     "Kapalı tank boşalması": {"supply": 0, "initial": 3.4, "duration": 1.5},

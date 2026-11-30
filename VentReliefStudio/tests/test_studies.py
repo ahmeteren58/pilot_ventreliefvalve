@@ -34,7 +34,11 @@ def test_summary_regimes_follow_the_bleed_diameter():
 
 
 def test_design_map_agrees_with_direct_solution():
-    bleeds, pilots, level = statics.design_map(DEFAULTS, count=25)
+    bleeds, pilots, level, edges = statics.design_map(DEFAULTS, count=25)
+    i = int(np.argmin(abs(pilots - DEFAULTS["pilot_d"])))
+    info = statics.summary(DEFAULTS | {"pilot_d": float(pilots[i])})
+    assert edges[0][i] == pytest.approx(info["d_crack"], rel=1e-4)
+    assert edges[1][i] == pytest.approx(info["d_full"], rel=1e-4)
     v = Valve(DEFAULTS)
     crack = statics.crack_pressure(v, v.p_set)
     full = statics.full_pressure(v, v.p_set)

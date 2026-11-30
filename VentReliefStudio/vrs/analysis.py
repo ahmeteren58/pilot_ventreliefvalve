@@ -238,11 +238,11 @@ def evaluate(result):
             if start <= e.time and (e.time <= end if last else e.time < end)
         ]
 
-        def first(key, after=start):
-            return next((e for e in events if e.key == key and e.time >= after), None)
+        def first(key, after=start, data=events):
+            return next((e for e in data if e.key == key and e.time >= after), None)
 
-        def final(key, before=end):
-            return next((e for e in reversed(events) if e.key == key and e.time <= before), None)
+        def final(key, before=end, data=events):
+            return next((e for e in reversed(data) if e.key == key and e.time <= before), None)
 
         def ms(a, b):
             return (b.time - a.time) * 1000 if a and b else None

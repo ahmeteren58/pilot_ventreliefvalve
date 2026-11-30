@@ -1,5 +1,6 @@
 """Batch runs: one-parameter sweeps and one-at-a-time sensitivity."""
 
+import multiprocessing
 import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
@@ -22,10 +23,12 @@ def run_case(settings):
     except (ValueError, ArithmeticError) as exc:
         return {"ok": False, "error": str(exc)}
     step = max(1, len(result.t) // 1500)
+    seats = [e.time for e in cycle.events if e.key == "seat"]
     return {
         "ok": True,
         "metrics": cycle.metrics,
         "status": cycle.status,
+        "span": (cycle.start, seats[-1] if seats else cycle.end),
         "t": result.t[::step],
         "curves": {k: result.curves[k][::step] for k in TRACES},
     }
@@ -36,7 +39,10 @@ def run_many(cases, cancelled=lambda: False, progress=lambda done, total: None):
     out = [None] * len(cases)
     workers = max(1, min(len(cases), (os.cpu_count() or 2) - 1))
     try:
-        pool = ProcessPoolExecutor(max_workers=workers)
+        # Spawned workers: forking a process that runs Qt threads can deadlock.
+        pool = ProcessPoolExecutor(
+            max_workers=workers, mp_context=multiprocessing.get_context("spawn")
+        )
     except (OSError, ValueError):
         pool = None
     if pool is None or workers == 1:
