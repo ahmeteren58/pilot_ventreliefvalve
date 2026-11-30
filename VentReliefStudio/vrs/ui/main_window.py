@@ -86,6 +86,7 @@ class MainWindow(QMainWindow):
         self.path = None
         self.dirty = False
         self.time = 0.0
+        self.shown_metric = None
         self.static_stale = True
         self.resize(1480, 900)
         self.setMinimumSize(1180, 720)
@@ -269,6 +270,7 @@ class MainWindow(QMainWindow):
         for key in CARDS:
             name, unit, hint, _ = METRICS[key]
             card = Card(name, unit, hint)
+            card.clicked.connect(lambda k=key: self._card_clicked(k))
             self.cards[key] = card
             cards.addWidget(card, 1)
         v.addLayout(cards)
@@ -472,6 +474,7 @@ class MainWindow(QMainWindow):
             ref_result = self.reference[0]
             ref_cycle = self.reference[1][min(index, len(self.reference[1]) - 1)]
             shift = cycle.start - ref_cycle.start
+        self.plots.span, self.plots.span_text, _ = self._metric_mark(cycle)
         self.plots.set_result(self.result, cycle, ref_result, shift, self.overlay)
         self.timeline.set_cycle(cycle if len(self.cycles) > 1 else None)
         self.status.setText(cycle.status)
@@ -532,6 +535,30 @@ class MainWindow(QMainWindow):
             )
             keep_time = mark.time if mark else cycle.start
         self.seek(keep_time)
+
+    def _card_clicked(self, key):
+        """Show on the plots what a result card measures."""
+        if self.result is None:
+            return
+        self.shown_metric = None if self.shown_metric == key else key
+        cycle = self.cycles[max(self.cycle_box.currentIndex(), 0)]
+        span, text, point = self._metric_mark(cycle)
+        self.plots.set_span(span, text)
+        if span or point is not None:
+            self.tabs.setCurrentIndex(0)
+            self.seek(span[1] if span else point)
+            self.plots.reveal(self.time)
+
+    def _metric_mark(self, cycle):
+        """Interval or instant of the selected metric in this cycle."""
+        key = self.shown_metric
+        span, point = cycle.spans.get(key), cycle.points.get(key)
+        for k, card in self.cards.items():
+            card.set_active(k == key and (span is not None or point is not None))
+        if span is None:
+            return None, "", point
+        name, unit, _, _ = METRICS[key]
+        return span, f"{name}  {fmt(key, cycle.metrics[key])} {unit}", point
 
     def _event_clicked(self, row, _):
         index = max(self.cycle_box.currentIndex(), 0)

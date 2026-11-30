@@ -1,7 +1,7 @@
 """Cycle detection and timing, pressure, motion and mass metrics."""
 
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -199,6 +199,10 @@ class Cycle:
     metrics: dict
     events: list
     status: str
+    # Where a metric lives on the time axis: (start, end) for durations, a single
+    # time for pressures. Lets the interface point at what a number measures.
+    spans: dict = field(default_factory=dict)
+    points: dict = field(default_factory=dict)
 
 
 def at(result, key, time):
@@ -335,7 +339,33 @@ def evaluate(result):
             status = "Ana popet kısmen açtı · strokun %90’ına ulaşmadı"
         else:
             status = "Ana popet açtı · oturma gözlenmedi"
-        cycles.append(Cycle(start, end, metrics, sorted(events, key=lambda e: e.time), status))
+        pairs = {
+            "fill": (p, lift),
+            "open": (p, u90),
+            "actual_open": (p, top),
+            "motion_open": (u10, u90),
+            "pilot_dur": (p, off),
+            "vent_delay": (off, leave),
+            "close": (off, seat),
+            "motion_close": (d90, d10),
+            "main_dur": (lift, seat),
+            "m_main": (lift, seat),
+        }
+        spans = {
+            k: (a.time, b.time)
+            for k, (a, b) in pairs.items()
+            if a and b and metrics[k] is not None and b.time > a.time
+        }
+        points = {"peak_p": float(t[imax]), "min_p": float(t[imin])}
+        if drop:
+            points["drop_p"] = drop.time
+        if lift:
+            points["p_lift"] = points["crack_pc"] = lift.time
+        if seat:
+            points["at_seat"] = points["blowdown"] = seat.time
+        cycles.append(
+            Cycle(start, end, metrics, sorted(events, key=lambda e: e.time), status, spans, points)
+        )
     return cycles
 
 

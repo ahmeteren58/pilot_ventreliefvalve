@@ -48,10 +48,15 @@ class Number(QDoubleSpinBox):
 
 
 class Card(QFrame):
+    """Result tile. A click asks the window to show where the value comes from."""
+
+    clicked = pyqtSignal()
+
     def __init__(self, title, unit, hint=""):
         super().__init__()
         self.setObjectName("card")
         self.setToolTip(hint)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
         v = QVBoxLayout(self)
         v.setContentsMargins(13, 8, 12, 9)
         v.setSpacing(1)
@@ -69,6 +74,17 @@ class Card(QFrame):
     def show_value(self, text, delta=""):
         self.value.setText(text)
         self.delta.setText(delta)
+
+    def set_active(self, on):
+        self.setProperty("active", on)
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def mouseReleaseEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton and self.rect().contains(
+            ev.position().toPoint()
+        ):
+            self.clicked.emit()
 
 
 class Segmented(QWidget):

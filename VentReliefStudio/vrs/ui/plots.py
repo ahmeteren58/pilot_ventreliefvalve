@@ -149,6 +149,7 @@ class PlotBoard(QWidget):
         self.overlay = {}
         self.shift = 0.0
         self.labels = []
+        self.span, self.span_text = None, ""
         self.time = 0.0
         self.panels = []  # (panel, plot, legend, cursor, keys)
         self.phase = []
@@ -221,6 +222,7 @@ class PlotBoard(QWidget):
             self._build_time(VIEWS[name])
         else:
             self._build_phase()
+        self._draw_span()
         self.set_time(self.time)
         self.range_changed.emit(*self.view_range())
 
@@ -458,6 +460,29 @@ class PlotBoard(QWidget):
                 t = vb.mapSceneToView(ev.scenePos()).x()
                 self.time_picked.emit(float(min(max(t, 0.0), self.result.t[-1])))
                 return
+
+    def set_span(self, span, text=""):
+        """Shade a time interval in every panel and name it in the first one."""
+        self.span, self.span_text = span, text
+        if self.result is not None:
+            self.rebuild()
+
+    def _draw_span(self):
+        if self.span is None or self.stack.currentWidget() is not self.time_page:
+            return
+        for i, (_, plot, _, _, _) in enumerate(self.panels):
+            region = pg.LinearRegionItem(
+                self.span, movable=False, brush=pg.mkBrush(11, 127, 121, 26),
+                pen=pg.mkPen(theme.ACCENT, width=1),
+            )  # fmt: skip
+            region.setZValue(-8)
+            plot.addItem(region, ignoreBounds=True)
+            if i == 0 and self.span_text:
+                name = pg.InfLineLabel(
+                    region.lines[0], self.span_text, position=0.1, color=theme.ACCENT,
+                    fill=pg.mkBrush(255, 255, 255, 225), anchors=[(0, 0.5), (0, 0.5)],
+                )  # fmt: skip
+                name.setFont(theme.font(11, True))
 
     def reveal(self, t):
         """Pan the time axis so that t is visible, keeping the zoom."""

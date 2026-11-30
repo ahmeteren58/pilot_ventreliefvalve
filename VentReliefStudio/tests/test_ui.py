@@ -126,6 +126,27 @@ def test_cycles_and_reference(app, window):
     assert w.reference is None and w.cards["fill"].delta.text() == ""
 
 
+def test_card_click_marks_its_interval(app, window):
+    w = window
+    cycle = w.cycles[0]
+    fill = next(e for e in cycle.events if e.key == "lift").time - cycle.start
+    assert cycle.spans["fill"] == pytest.approx((cycle.start, cycle.start + fill))
+    assert fill * 1000 == pytest.approx(cycle.metrics["fill"])
+    w.cards["fill"].clicked.emit()
+    assert w.plots.span == cycle.spans["fill"] and "Piston dolum süresi" in w.plots.span_text
+    assert w.cards["fill"].property("active") is True
+    assert w.time == pytest.approx(cycle.spans["fill"][1])
+    w.cards["drop_p"].clicked.emit()
+    assert w.plots.span is None and w.cards["fill"].property("active") is False
+    assert w.time == pytest.approx(cycle.metrics["drop_t"])
+    w.cards["close"].clicked.emit()
+    solved(app, w, lambda: w.load_preset("Yalnız pilot tahliyesi"))
+    assert w.plots.span is None and w.cards["close"].property("active") is False
+    w.cards["close"].clicked.emit()
+    w.cards["close"].clicked.emit()
+    assert w.shown_metric == "close" and w.plots.span is None
+
+
 def test_timeline_pick_pans_the_plots(app, window):
     w = window
     lo, hi = w.plots.view_range()

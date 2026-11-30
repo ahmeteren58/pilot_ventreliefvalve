@@ -97,6 +97,8 @@ QLabel#badge {{background:{ACCENT_SOFT};color:{ACCENT};border-radius:9px;padding
   font-weight:600;font-size:11px}}
 QLabel#badge[warn="true"] {{background:#fbeee4;color:{WARN}}}
 QFrame#card, QFrame#panel {{background:{SURFACE};border:1px solid {BORDER};border-radius:8px}}
+QFrame#card:hover {{border-color:#9ccbc5}}
+QFrame#card[active="true"] {{border-color:{ACCENT};background:#f3faf9}}
 QPushButton, QToolButton, QComboBox {{background:{SURFACE};border:1px solid {BORDER};
   border-radius:5px;padding:4px 10px;min-height:20px}}
 QPushButton:hover, QToolButton:hover, QComboBox:hover {{border-color:{ACCENT}}}
