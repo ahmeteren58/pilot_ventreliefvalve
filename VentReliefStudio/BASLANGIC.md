@@ -30,7 +30,7 @@ Pilot kumandalı vent relief valfi için dinamik model aracı. Pilot, sürekli a
 4. Grafik görünümleri: **Genel, Basınç, Hareket, Debi, Kuvvet, Isıl, Faz**. Fare tekerleği zamanı yakınlaştırır. **Çevrime odaklan** kapatılınca bütün süre görünür.
 5. **Statik analiz** sayfasında orifis çapının kritik değere uzaklığını ve tasarım noktasının haritadaki yerini görün.
 6. **Karşılaştır → Bu sonucu referans al** mevcut sonucu sabitler. Sonraki çözümler kesikli referans eğrileriyle ve kartlardaki Δ değerleriyle karşılaştırılır. Referans eğrileri, pilotun açtığı an üst üste gelecek biçimde hizalanır.
-7. **Karşılaştır → Test verisi yükle** ölçülen eğrileri grafiklere bindirir. CSV’nin ilk satırı sütun adlarıdır: `t` veya `zaman_s` (saniye) ve `pt`, `pl`, `pc` (bar a), `x` (mm), `qm` (g/s) gibi eğri adları. Dışa aktarılan eğri dosyasının başlıkları da tanınır. Noktalı virgül ayırıcı ve ondalık virgül desteklenir.
+7. **Karşılaştır → Test verisi yükle** ölçülen eğrileri grafiklere bindirir. CSV’nin ilk satırı sütun adlarıdır: `t` veya `zaman_s` (saniye) ve `pt`, `pl`, `pc` (bar a), `x` (mm), `qm` (g/s) gibi eğri adları. Dışa aktarılan eğri dosyasının başlıkları da tanınır. Ayırıcı başlık satırından okunur: virgül, noktalı virgül veya sekme. Ondalık virgül desteklenir.
 8. **Dosya** menüsü projeyi JSON olarak saklar, eğrileri, olayları ve ölçümleri CSV’ye, özeti PDF rapora aktarır. 1.0 proje dosyaları doğrudan açılır.
 
 ## Örnekler

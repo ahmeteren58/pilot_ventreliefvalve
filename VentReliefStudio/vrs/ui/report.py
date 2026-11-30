@@ -19,11 +19,15 @@ TIME_NAMES = {"zaman_s", "t", "time", "zaman", "time_s", "t_s"}
 def read_measurements(path):
     """Read a CSV of measured curves. The first row names the columns: time
     ('zaman_s', 't' or 'time', in seconds) and any exported curve name or key
-    such as 'tank_bar_a' or 'pt'. Comma or semicolon separated."""
+    such as 'tank_bar_a' or 'pt'. Comma, semicolon or tab separated. A cell may
+    use a decimal comma."""
     with open(path, encoding="utf-8-sig", newline="") as f:
-        text = f.read()
-    semicolon = text.count(";") > text.count(",")
-    rows = list(csv.reader(text.splitlines(), delimiter=";" if semicolon else ","))
+        lines = [line for line in f.read().splitlines() if line.strip()]
+    # The header decides the separator. Counting over the whole file would let
+    # decimal commas in the data outvote the semicolons.
+    head = lines[0] if lines else ""
+    delimiter = next((c for c in (";", "\t") if c in head), ",")
+    rows = list(csv.reader(lines, delimiter=delimiter))
     rows = [r for r in rows if any(c.strip() for c in r)]
     if len(rows) < 3:
         raise ValueError("Dosyada başlık satırı ve en az iki veri satırı olmalı.")
@@ -42,7 +46,7 @@ def read_measurements(path):
         if not cell:
             return np.nan
         try:
-            return float(cell.replace(",", ".") if semicolon else cell)
+            return float(cell.replace(",", "."))
         except ValueError:
             raise ValueError(f"Satır {line}: “{cell}” sayı değil.") from None
 

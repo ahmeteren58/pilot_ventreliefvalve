@@ -233,6 +233,12 @@ def test_measured_data_overlay(app, window, tmp_path):
     assert list(w.overlay["x"][0]) == [0.40, 0.46, 0.50]
     w.clear_measurements()
     assert w.overlay == {}
+    # Decimal commas outnumber the semicolons here. The header still names the separator.
+    for name, sep in (("tr.csv", ";"), ("tab.txt", "\t")):
+        short = tmp_path / name
+        short.write_text(f"t{sep}pt\n0,010{sep}2,660\n0,020{sep}2,670\n", encoding="utf-8")
+        got = report.read_measurements(short)
+        assert list(got["pt"][0]) == [0.01, 0.02] and list(got["pt"][1]) == [2.66, 2.67]
     bad = tmp_path / "bad.csv"
     bad.write_text("a,b\n1,2\n3,4\n")
     with pytest.raises(ValueError, match="Zaman sütunu"):
