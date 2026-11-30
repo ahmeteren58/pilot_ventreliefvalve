@@ -30,7 +30,15 @@ METRICS = {
     "fill": (
         "Piston dolum süresi",
         "ms",
-        "Pilotun açmasından ana popetin yuvadan ayrılmasına kadar.",
+        "Pilotun açmasından ana popetin yuvadan ayrılmasına kadar. Ana popet pilottan "
+        "önce hareket ettiyse tanımsızdır.",
+        "Zamanlama",
+    ),
+    "pc_rise": (
+        "Hazne basıncı %10 → %90",
+        "ms",
+        "Pilot açıkken hazne basıncının ilk değerinden tepe değerine yükselişinin "
+        "%10’undan %90’ına geçen süre. Basınç sensörü kaydıyla doğrudan karşılaştırılır.",
         "Zamanlama",
     ),
     "open": (
@@ -203,11 +211,30 @@ class Cycle:
     # time for pressures. Lets the interface point at what a number measures.
     spans: dict = field(default_factory=dict)
     points: dict = field(default_factory=dict)
+    warn: bool = False
 
 
 def at(result, key, time):
     v = lambda k: float(np.interp(time, result.t, result.curves[k]))
     return Event(key, time, v("pt"), v("pl"), v("pc"), v("x"), v("v"))
+
+
+def rise_span(t, y, lo, hi):
+    """Times at which y first passes 10 % and 90 % of its rise from y[lo] to its
+    peak in [lo, hi). None without a rise."""
+    seg = y[lo:hi]
+    if len(seg) < 2:
+        return None
+    delta = float(seg.max() - seg[0])
+    if delta <= 1e-6:
+        return None
+    out = []
+    for frac in (0.1, 0.9):
+        level = seg[0] + frac * delta
+        i = lo + int(np.argmax(seg >= level))
+        u = (level - y[i - 1]) / (y[i] - y[i - 1])
+        out.append(float(t[i - 1] + u * (t[i] - t[i - 1])))
+    return tuple(out)
 
 
 def cycle_starts(events):
@@ -249,9 +276,13 @@ def evaluate(result):
             return next((e for e in reversed(data) if e.key == key and e.time <= before), None)
 
         def ms(a, b):
-            return (b.time - a.time) * 1000 if a and b else None
+            return (b.time - a.time) * 1000 if a and b and b.time >= a.time else None
 
         p, lift = first("pilot_on"), first("lift")
+        # Tank pressure on the unbalanced area can lift the main poppet with the pilot
+        # still shut. Times counted from the pilot opening then have no meaning.
+        early = bool(lift and (not p or lift.time < p.time))
+        pilot = None if early else p
         seat = final("seat") if lift else None
         if seat and any(e.key == "lift" and e.time > seat.time for e in events):
             seat = None
@@ -288,16 +319,26 @@ def evaluate(result):
                 td = t[ix - 1] + (td - t[ix - 1]) * a / (a - b)
             drop = at(result, "drop", float(td))
             events.append(drop)
+        rise = None
+        if p:
+            shut = first("pilot_off", p.time)
+            rise = rise_span(
+                t,
+                d["pc"],
+                int(np.searchsorted(t, p.time)),
+                int(np.searchsorted(t, shut.time, side="right")) if shut else hi,
+            )
         seats = [e for e in events if e.key == "seat"]
         tops = [e for e in events if e.key == "top"]
         moved = bool(lift) or d["x"][lo] > 1e-9
         metrics = {
-            "fill": ms(p, lift),
-            "open": ms(p, u90),
-            "actual_open": ms(p, top),
+            "fill": ms(pilot, lift),
+            "pc_rise": (rise[1] - rise[0]) * 1000 if rise else None,
+            "open": ms(pilot, u90),
+            "actual_open": ms(pilot, top),
             "motion_open": ms(u10, u90),
             "pilot_dur": ms(p, off),
-            "vent_delay": ms(off, leave) if leave and off and leave.time >= off.time else None,
+            "vent_delay": ms(off, leave),
             "close": ms(off, seat),
             "motion_close": ms(d90, d10),
             "main_dur": ms(lift, seat),
@@ -323,7 +364,9 @@ def evaluate(result):
             "m_main": float(d["m_main"][hi - 1] - d["m_main"][lo]),
             "m_bleed": float(d["m_bleed"][hi - 1] - d["m_bleed"][lo]),
         }
-        if not p:
+        if early:
+            status = "Ana popet pilottan önce açtı · tank basıncı etkin alanı"
+        elif not p:
             status = "Pilot açma basıncına ulaşılmadı"
         elif not lift:
             status = (
@@ -340,9 +383,9 @@ def evaluate(result):
         else:
             status = "Ana popet açtı · oturma gözlenmedi"
         pairs = {
-            "fill": (p, lift),
-            "open": (p, u90),
-            "actual_open": (p, top),
+            "fill": (pilot, lift),
+            "open": (pilot, u90),
+            "actual_open": (pilot, top),
             "motion_open": (u10, u90),
             "pilot_dur": (p, off),
             "vent_delay": (off, leave),
@@ -356,6 +399,8 @@ def evaluate(result):
             for k, (a, b) in pairs.items()
             if a and b and metrics[k] is not None and b.time > a.time
         }
+        if rise:
+            spans["pc_rise"] = rise
         points = {"peak_p": float(t[imax]), "min_p": float(t[imin])}
         if drop:
             points["drop_p"] = drop.time
@@ -364,7 +409,16 @@ def evaluate(result):
         if seat:
             points["at_seat"] = points["blowdown"] = seat.time
         cycles.append(
-            Cycle(start, end, metrics, sorted(events, key=lambda e: e.time), status, spans, points)
+            Cycle(
+                start,
+                end,
+                metrics,
+                sorted(events, key=lambda e: e.time),
+                status,
+                spans,
+                points,
+                early or not lift,
+            )
         )
     return cycles
 

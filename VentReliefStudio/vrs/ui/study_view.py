@@ -24,7 +24,7 @@ from .plots import style_axes
 from .widgets import Number, fill_table, label, make_table, num, panel
 
 SWEEP_METRICS = (
-    "fill", "open", "close", "vent_delay", "drop_p", "peak_p", "min_p", "blowdown",
+    "fill", "pc_rise", "open", "close", "vent_delay", "drop_p", "peak_p", "min_p", "blowdown",
     "x_max", "v_seat", "qm_max", "m_main",
 )  # fmt: skip
 TABLE_METRICS = ("fill", "open", "close", "drop_p", "min_p", "x_max")

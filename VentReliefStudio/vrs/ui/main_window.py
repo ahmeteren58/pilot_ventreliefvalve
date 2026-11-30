@@ -478,7 +478,7 @@ class MainWindow(QMainWindow):
         self.plots.set_result(self.result, cycle, ref_result, shift, self.overlay)
         self.timeline.set_cycle(cycle if len(self.cycles) > 1 else None)
         self.status.setText(cycle.status)
-        self._warn(not any(e.key == "lift" for e in cycle.events))
+        self._warn(cycle.warn)
 
         for key, card in self.cards.items():
             value = cycle.metrics[key]

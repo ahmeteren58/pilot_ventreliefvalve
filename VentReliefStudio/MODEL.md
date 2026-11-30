@@ -124,6 +124,7 @@ Model hibrittir: sürekli denklemler LSODA ile (bağıl hata 1e‑7), kesikli ge
 | Ölçüt | Tanım |
 |---|---|
 | Piston dolum süresi | Pilot açması → ana popetin yuvadan ayrılması |
+| Hazne basıncı %10 → %90 | Pilot açıkken hazne basıncının ilk değerinden tepe değerine yükselişinin %10’undan %90’ına geçen süre. Basınç sensörü kaydıyla doğrudan karşılaştırılır |
 | Açılma süresi | Pilot açması → strokun %90’ı |
 | Pilot → tam strok | Pilot açması → üst dayanağa ilk temas |
 | Kapanma gecikmesi | Pilot kapaması → ana popetin üst dayanaktan ayrılması (haznenin orifisten boşalması) |
@@ -134,6 +135,8 @@ Model hibrittir: sürekli denklemler LSODA ile (bağıl hata 1e‑7), kesikli ge
 | Oturma hızı | Ana popetin yuvaya çarpma hızı |
 
 Tam liste **Ölçümler** sekmesindedir. Satırın üzerine gelince tanımı görünür. Çevrim, ana popet yuvadayken pilotun açmasıyla başlar.
+
+Tank etkin alanı pozitif ve büyükse tank basıncı ana popeti pilot açmadan kaldırabilir. Bu durumda pilot açmasından sayılan süreler (dolum, açılma, pilot → tam strok) tanımsızdır ve boş gösterilir; durum satırı “Ana popet pilottan önce açtı” uyarısını verir.
 
 ## 8. Statik analiz
 

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from vrs import statics
-from vrs.analysis import evaluate
+from vrs.analysis import METRICS, evaluate
 from vrs.model import PIPE_K, Valve, solve
 from vrs.params import DEFAULTS, GASES, PRESETS, migrate_v1, validate
 
@@ -266,6 +266,43 @@ def test_timing_order_and_step_refinement():
         assert fine[key] == pytest.approx(m[key], abs=5e-3)
     for key in ("drop_p", "min_p", "m_main"):
         assert fine[key] == pytest.approx(m[key], rel=1e-5)
+
+
+def test_chamber_pressure_rise_time():
+    r = solve(DEFAULTS)
+    cycle = evaluate(r)[0]
+    a, b = cycle.spans["pc_rise"]
+    on, off = (first(r, k).time for k in ("pilot_on", "pilot_off"))
+    assert on < a < b < off
+    assert cycle.metrics["pc_rise"] == pytest.approx((b - a) * 1000)
+    pc = lambda t: float(np.interp(t, r.t, r.curves["pc"]))
+    base, peak = pc(on), r.curves["pc"][(r.t >= on) & (r.t <= off)].max()
+    assert pc(a) == pytest.approx(base + 0.1 * (peak - base), abs=1e-9)
+    assert pc(b) == pytest.approx(base + 0.9 * (peak - base), abs=1e-9)
+
+
+def test_main_poppet_lifted_by_tank_pressure_before_the_pilot():
+    s = DEFAULTS | {"imbalance": 180.0, "seat_d": 1.0}
+    r = solve(s)
+    assert first(r, "lift").time < first(r, "pilot_on").time
+    cycle = evaluate(r)[0]
+    m = cycle.metrics
+    assert m["fill"] is None and m["open"] is None and m["actual_open"] is None
+    assert "fill" not in cycle.spans
+    assert m["motion_open"] > 0 and m["pc_rise"] > 0
+    assert "pilottan önce" in cycle.status and cycle.warn
+    info = statics.summary(s)
+    assert info["regime"] == "Ana popet pilottan önce açar" and info["warn"]
+    assert info["open_pt"] < s["set_p"]
+    assert first(r, "lift").pt == pytest.approx(info["open_pt"], abs=1e-6)
+
+
+@pytest.mark.parametrize("name", list(PRESETS))
+def test_durations_are_never_negative(name):
+    for cycle in evaluate(solve(DEFAULTS | PRESETS[name])):
+        for key, value in cycle.metrics.items():
+            if METRICS[key][1] == "ms" and value is not None:
+                assert value >= 0, key
 
 
 def test_continuous_feed_cycles():

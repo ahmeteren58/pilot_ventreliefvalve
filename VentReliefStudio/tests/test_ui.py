@@ -171,6 +171,18 @@ def test_pilot_only_preset_warns(app, window):
     assert w.cards["fill"].value.text() == "—"
 
 
+def test_early_main_lift_warns_and_leaves_fill_time_empty(app, window):
+    w = window
+
+    def edit():
+        w.params.set_settings(DEFAULTS | {"imbalance": 180.0, "seat_d": 1.0})
+        w.run()
+
+    solved(app, w, edit)
+    assert "pilottan önce" in w.status.text() and w.status.property("warn") is True
+    assert w.cards["fill"].value.text() == "—" and w.cards["open"].value.text() == "—"
+
+
 def test_invalid_parameters_are_reported_not_run(app, window):
     w = window
     before = w.result
