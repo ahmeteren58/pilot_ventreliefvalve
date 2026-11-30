@@ -3,7 +3,7 @@
 import numpy as np
 import pyqtgraph as pg
 from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from .. import statics
 from . import theme
@@ -29,9 +29,20 @@ class StaticsView(QWidget):
         row.setSpacing(10)
 
         side = panel()
-        side.setFixedWidth(336)
-        col = QVBoxLayout(side)
-        col.setContentsMargins(16, 14, 16, 14)
+        side.setFixedWidth(352)
+        frame = QVBoxLayout(side)
+        frame.setContentsMargins(0, 2, 0, 2)
+        # The list is taller than a small window. It scrolls instead of squeezing.
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        frame.addWidget(scroll)
+        host = QWidget()
+        host.setObjectName("facts")
+        host.setStyleSheet("QWidget#facts {background:white}")
+        scroll.setWidget(host)
+        col = QVBoxLayout(host)
+        col.setContentsMargins(16, 12, 16, 12)
         col.setSpacing(4)
         col.addWidget(label("AÇMA BASINCINDA STATİK DURUM", "section"))
         self.regime = label("", "badge")
@@ -49,11 +60,19 @@ class StaticsView(QWidget):
             [
                 ("Pilot çıkış hattı", None, None),
                 ("line", "Hat denge basıncı", "bar(a)",
-                 "Pilot tam açıkken pilot debisi ile orifis debisinin eşitlendiği basınç."),
+                 "Pilot kuvvet dengesi ile hat debi dengesinin birlikte sağlandığı basınç. "
+                 "Pilot aç–kapa çalışıyorsa hattın ulaştığı en yüksek değer."),
                 ("crack", "Ana popet açma eşiği", "bar(a)",
                  "Ana popeti yuvasından ayıran piston haznesi basıncı."),
                 ("full", "Tam strok eşiği", "bar(a)", "Ana popeti üst dayanağa getiren basınç."),
                 ("lift", "Statik strok", "mm", ""),
+                ("open_pt", "Ana popeti açan tank basıncı", "bar(a)",
+                 "Ana popetin statik olarak yuvadan ayrıldığı en düşük tank basıncı. Açma "
+                 "basıncından büyükse tank bu değere kadar basınçlanır, küçükse ana popet "
+                 "pilottan önce açar. Açma basıncının üç katına (gösterge) kadar aranır."),
+                ("pilot", "Pilot açıklığı", "%",
+                 "Açma basıncındaki sürekli pilot açıklığı. Hat basıncı pilotu kararlı bir "
+                 "açıklıkta tutamıyorsa pilot aç–kapa çalışır, değer zaman ortalamasıdır."),
                 ("choke_p", "Pilot akışı", "", CHOKE_HELP),
                 ("choke_b", "Orifis akışı", "", CHOKE_HELP),
                 ("Sabit orifis", None, None),
@@ -66,9 +85,13 @@ class StaticsView(QWidget):
                 ("q_main", "Ana yol, tam açık", "g/s", ""),
                 ("q_pilot", "Pilot yolu", "g/s", ""),
                 ("feed", "Besleme", "g/s", ""),
-                ("capacity_ratio", "Kapasite / besleme", "",
-                 "1’den küçükse tank basıncı yükselmeye devam eder."),
-                ("steady", "Sürekli beslemede", "",
+                ("capacity_ratio", "Tam açık kapasite / besleme", "",
+                 "Ana popet üst dayanaktayken ana yol ile pilot yolunun toplamı. Ana popetin "
+                 "açıp açmadığını göstermez."),
+                ("relief_ratio", "Statik strokta tahliye / besleme", "",
+                 "Açma basıncında ana popetin ulaştığı statik strokta tahliye edilen debi. "
+                 "1’den küçükse tank basıncı açma basıncının üzerine çıkar."),
+                ("steady", "Sürekli beslemede", None,
                  "Tahliye debisi beslemeye eşitlenebiliyorsa valf kararlı bir açıklıkta kalır, "
                  "eşitlenemiyorsa açıp kapayarak çevrim yapar."),
                 ("Ana popet dinamiği", None, None),
@@ -122,6 +145,15 @@ class StaticsView(QWidget):
             value = QLabel("—")
             value.setAlignment(Qt.AlignmentFlag.AlignRight)
             value.setStyleSheet("font-weight:600")
+            if unit is None:
+                # A sentence instead of a number. It takes the full width so that it
+                # cannot squeeze the label column.
+                wide = QHBoxLayout()
+                wide.addWidget(text)
+                wide.addWidget(value, 1)
+                self.grid.addLayout(wide, i, 0, 1, 3)
+                self.rows[key] = (text, value)
+                continue
             suffix = label(unit, "muted")
             self.grid.addWidget(text, i, 0)
             self.grid.addWidget(value, i, 1)
@@ -134,15 +166,17 @@ class StaticsView(QWidget):
         except ValueError:
             return
         self.regime.setText(info["regime"])
-        self.regime.setProperty("warn", info["regime"] == "Yalnız pilot tahliyesi")
+        self.regime.setProperty("warn", info["warn"])
         self.regime.style().unpolish(self.regime)
         self.regime.style().polish(self.regime)
         show = lambda key, text: self.rows[key][1].setText(text)
         for key, digits in (
             ("line", 3), ("crack", 3), ("full", 3), ("d_crack", 3), ("d_full", 3), ("q_main", 2),
-            ("q_pilot", 3), ("feed", 2), ("capacity_ratio", 1), ("f_main", 1), ("zeta_main", 2),
+            ("q_pilot", 3), ("feed", 2), ("capacity_ratio", 2), ("relief_ratio", 2),
+            ("open_pt", 3), ("f_main", 1), ("zeta_main", 2),
         ):  # fmt: skip
             show(key, _num(info[key], digits))
+        show("pilot", f"{info['pilot_pct']:.0f}" + (" · aç–kapa" if info["pilot_cycles"] else ""))
         show("lift", f"{info['lift']:.2f}  (%{info['lift_pct']:.0f})")
         show("fill", f"{_num(info['fill_adi'], 1)} – {_num(info['fill_iso'], 1)}")
         state = lambda on: "boğulmuş" if on else "ses altı"
@@ -222,10 +256,12 @@ class StaticsView(QWidget):
             if edge is not None:
                 keep = edge <= bleeds[-1]
                 b.plot(edge[keep], pilots[keep], pen=pg.mkPen(color, width=1.6))
-        for x, y, text, anchor in (
-            (0.03, 0.96, "Ana popet tam açar", (0, 0)),
-            (0.97, 0.05, "Yalnız pilot tahliyesi", (1, 1)),
+        for x, y, text, anchor, present in (
+            (0.03, 0.96, "Ana popet tam açar", (0, 0), level.max() >= 1),
+            (0.97, 0.05, "Yalnız pilot tahliyesi", (1, 1), level.min() <= 0),
         ):
+            if not present:
+                continue
             item = pg.TextItem(text, color=theme.TEXT, anchor=anchor)
             item.setFont(theme.font(10, True))
             item.setPos(x * bleeds[-1], y * pilots[-1])
@@ -247,7 +283,7 @@ class StaticsView(QWidget):
         else:
             i = cross[0]
             # A sign change across the pilot opening step is not an equilibrium.
-            if total[i + 1] - total[i] > 0.5 * total[i + 1]:
+            if not ch["open"][i]:
                 verdict = "çevrim yapar"
             else:
                 u = -gap[i] / (gap[i + 1] - gap[i])
@@ -255,7 +291,8 @@ class StaticsView(QWidget):
                     ch["pt"][i] + u * (ch["pt"][i + 1] - ch["pt"][i]),
                     ch["feed"][i] + u * (ch["feed"][i + 1] - ch["feed"][i]),
                 )
-                verdict = f"kararlı · {point[0]:.3f} bar(a)"
+                state = "pilot aç–kapa" if ch["cycling"][i : i + 2].any() else "kararlı"
+                verdict = f"{state} · {point[0]:.3f} bar(a)"
         self.rows["steady"][1].setText(verdict)
         c = self._titled(
             2, "Sürekli rejim · debi", "Tank basıncı [bar(a)]", "Debi [g/s]",
@@ -274,7 +311,16 @@ class StaticsView(QWidget):
             "Hat basıncı [bar(a)]",
             [(theme.SIGNAL["pl"], "Hat basıncı"), (theme.SIGNAL["z"], "Strok 0 – %100")],
         )  # fmt: skip
-        d.plot(ch["pt"], ch["pl"], pen=pg.mkPen(theme.SIGNAL["pl"], width=2))
+        # Where the pilot cycles the line has no steady pressure. Its peak is dotted.
+        for mask, style in ((~ch["cycling"], Qt.PenStyle.SolidLine),
+                            (ch["cycling"], Qt.PenStyle.DotLine)):  # fmt: skip
+            d.plot(ch["pt"], np.where(mask, ch["pl"], np.nan), connect="finite",
+                   pen=pg.mkPen(theme.SIGNAL["pl"], width=2, style=style))  # fmt: skip
+        if ch["cycling"].any():
+            note = pg.TextItem("noktalı: pilot aç–kapa", color=theme.MUTED, anchor=(0, 0))
+            note.setFont(theme.font(9))
+            note.setPos(ch["pt"][0], ch["pl"].max())
+            d.addItem(note, ignoreBounds=True)
         # Lift shares the axes, scaled to the pressure range.
         lo, hi = float(ch["pl"].min()), float(max(ch["pl"].max(), ch["pl"].min() + 1e-6))
         d.plot(ch["pt"], lo + ch["x"] / s["stroke"] * (hi - lo),

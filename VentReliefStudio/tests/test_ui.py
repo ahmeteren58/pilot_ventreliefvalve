@@ -236,7 +236,16 @@ def test_static_and_study_pages_follow_parameters(app, window):
     w._edited()
     w._settled()
     assert w.statics.regime.text() == "Yalnız pilot tahliyesi"
+    assert w.statics.rows["capacity_ratio"][1].text() == "14.52"
+    assert w.statics.rows["relief_ratio"][1].text() == "0.16"
+    assert w.statics.rows["pilot"][1].text() == "100"
     assert w.statics.rows["f_pilot"][1].isHidden()
+    w.params.set_settings(DEFAULTS | PRESETS["Mekanik pilot"] | {"pilot_beta": 1.0})
+    w._edited()
+    w._settled()
+    assert w.statics.regime.text() == "Yalnız pilot tahliyesi"
+    assert w.statics.rows["pilot"][1].text().endswith("aç–kapa")
+    assert w.statics.rows["d_crack"][1].text() == "—"
     w.params.set_settings(DEFAULTS | {"pilot_model": "mechanical"})
     w._edited()
     w._settled()

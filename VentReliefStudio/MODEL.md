@@ -141,13 +141,26 @@ Zaman integrasyonu olmadan, açma basıncında:
 
 ```
 Hat dengesi     ṁ_pilot(p_tank → p_hat) = ṁ_orifis(p_hat → p_atm)
+Pilot dengesi   (p_tank − p_ref)·A_s·(1 + ε) = F₀ + k_p·x_p          x_h ≤ x_p ≤ x_p,max
 Açma eşiği      p* = p_atm + [F_ön + F_s − A_t·(p_tank − p_atm)] / A_p
 Tam strok       p** = p* + [k·x_max + K_f·CdA(x_max)·(p_tank − p_atm)] / A_p
 ```
 
+Hat basıncı iki dengeyi birlikte sağlayan değerdir. Eşik modelinde pilot tam açık alınır. Mekanik modelde pilot açıklığı kuvvet dengesinden gelir; açma basıncında pilot çoğu zaman tam açık değildir.
+
+**Karşı basınca duyarlı pilot (β > 0).** Hat doldukça p_ref yükselir ve pilot kısılır. Pilot, açık kolun kıvrım noktasının altına inemez; hat basıncı
+
+```
+p_hat,sınır = p_atm + (p_tank − p_geri) / β
+```
+
+değerine ulaştığında kapanır. Orifis, pilotun en küçük kararlı açıklığındaki debiyi taşıyamıyorsa kararlı bir denge yoktur: pilot **aç–kapa** çalışır ve hat bu sınırın altında salınır. Statik sayfa bu durumda sınır basıncını (hattın tepe değeri) ve zaman ortalaması pilot açıklığını gösterir; sürekli rejim eğrisinde bu bölüm noktalı çizilir. Sınır p* değerinin altındaysa hiçbir orifis çapı ana popeti açamaz ve kritik çap tanımsızdır.
+
 - **Kritik orifis çapı**: hat denge basıncını tam olarak p* yapan çap. Daha büyük orifiste valf yalnız pilottan tahliye eder.
+- **Ana popeti açan tank basıncı**: hat denge basıncının p* değerine ulaştığı en düşük tank basıncı. Açma basıncından büyükse tank bu değere kadar basınçlanır. Tank etkin alanı ana popeti pilot kapalıyken kaldırabiliyorsa, p_atm + (F_ön + F_s)/A_t değeri açma basıncının altında kalır ve rejim “Ana popet pilottan önce açar” olur.
+- **Kapasite**: iki oran ayrı verilir. *Tam açık kapasite / besleme* ana popet üst dayanaktayken geçebilecek debidir, ana popetin açıp açmadığını söylemez. *Statik strokta tahliye / besleme* açma basıncında ulaşılan strokta gerçekten tahliye edilen debidir; 1’den küçükse tank basıncı açma basıncının üzerine çıkar.
 - **Tasarım haritası**: pilot yuva çapı × orifis çapı düzleminde ana popetin statik açıklığı ve iki rejim sınırı.
-- **Analitik dolum süresi**: pilot tam açık ve ana popet kapalıyken t = ∫ V / (κ·R·T·ṁ_net) dp, κ = 1 (izotermal) ve κ = γ (adyabatik).
+- **Analitik dolum süresi**: pilot denge açıklığında ve ana popet kapalıyken t = ∫ V / (κ·R·T·ṁ_net) dp, κ = 1 (izotermal) ve κ = γ (adyabatik).
 - **Sürekli rejim**: tank basıncına karşı tahliye debisi. Besleme eğrisini kesiyorsa valf kararlı bir açıklıkta durur, kesmiyorsa çevrim yapar.
 - **Doğal frekans**: √[(k + γ·p·A_p²/V) / M] / 2π. Yay ve hazne gaz yayı birlikte.
 
@@ -159,6 +172,7 @@ Tam strok       p** = p* + [k·x_max + K_f·CdA(x_max)·(p_tank − p_atm)] / A_
 - Sabit hacmin izotermal ve adyabatik dolumu (kapalı çözüm)
 - Tankın boğulmuş adyabatik boşalması, N₂, He ve CH₄ için (kapalı çözüm)
 - Dinamik hat basıncının statik dengeye yakınsaması; kritik orifis çapının iki rejimi ayırması
+- Mekanik pilotta β = 0–0.3 için dinamik çözümün hat basıncı ve pilot kalkışının statik pilot dengesine yakınsaması; β = 1’de ana popetin açtığı tank basıncının statik değerle örtüşmesi
 - Benzetilen dolum süresinin analitik izotermal–adyabatik sınırlar içinde kalması
 - Mekanik pilotun girilen açma ve geri oturma basınçlarını yeniden üretmesi
 - Kuru sürtünmede tutunma, ısı geçişinin iki sınır arasında kalması

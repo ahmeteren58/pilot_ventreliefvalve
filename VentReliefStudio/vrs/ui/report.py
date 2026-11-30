@@ -172,7 +172,9 @@ def write_pdf(path, name, result, cycles, index, images):
                     "Analitik dolum süresi (adyabatik – izotermal)",
                     f"{num(info['fill_adi'], 1)} – {num(info['fill_iso'], 1)} ms",
                 ),
-                ("Tam açık kapasite / besleme", num(info["capacity_ratio"], 1)),
+                ("Ana popeti açan tank basıncı", f"{num(info['open_pt'], 3)} bar(a)"),
+                ("Tam açık kapasite / besleme", num(info["capacity_ratio"], 2)),
+                ("Statik strokta tahliye / besleme", num(info["relief_ratio"], 2)),
                 (
                     "Ana popet doğal frekansı · sönüm oranı",
                     f"{num(info['f_main'], 1)} Hz · {num(info['zeta_main'], 2)}",
